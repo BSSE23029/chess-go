@@ -3,6 +3,8 @@
   <img src=".github/banner-light.svg" alt="chess-go: chess for your terminal, written from scratch in Go" width="100%">
 </picture></h1>
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25599302.svg)](https://doi.org/10.5281/zenodo.25599302)
+
 **Chess for your terminal, written from scratch in Go.** Play a friend, a bot or someone across the network, or use the rules engine in your own program.
 
 ![The chess-go launcher](docs/images/terminal-launcher.png)
