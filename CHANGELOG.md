@@ -2,6 +2,19 @@
 
 All notable changes to chess-go are documented here.
 
+## [v0.1.1] - 2026-12-24
+
+### Added
+
+- `CITATION.cff` with citation metadata.
+- Documentation for a reproducible self-play smoke check.
+
+### Changed
+
+- Fewer allocations in move making, opening search, and randomized search.
+- The terminal UI respects the terminal foreground palette, with improved
+  opt-in sprite silhouettes.
+
 ## [v0.1.0] - 2026-09-07
 
 The first release candidate of the dependency-light Go chess toolkit.
