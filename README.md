@@ -1,307 +1,73 @@
-# chess-go — Go chess library, classical chess engine, and terminal chess server
+<h1><picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/banner-dark.svg">
+  <img src=".github/banner-light.svg" alt="chess-go: chess for your terminal, written from scratch in Go" width="100%">
+</picture></h1>
 
-`chess-go` is a dependency-light, rules-first chess toolkit for Go. It combines
-a reusable chess rules library, FEN/SAN/UCI/PGN support, a classical alpha-beta
-chess engine, a keyboard-driven terminal chess UI, an authoritative JSON/HTTP/
-WebSocket match server, LAN discovery, and deterministic engine tournaments.
+**Chess for your terminal, written from scratch in Go.** Play a friend, a bot or someone across the network, or use the rules engine in your own program.
 
-It uses ordinary algorithms rather than neural networks or machine learning:
-legal move generation, make/unmake, Zobrist hashing, iterative alpha-beta
-search, move ordering, quiescence search, transposition tables, and handcrafted
-position evaluation.
+![The chess-go launcher](docs/images/terminal-launcher.png)
 
-> The module path is intentionally `chess-go` until the project owner selects a
-> canonical repository/module URL. No GitHub owner or remote account is assumed.
+## Play in a minute
 
-## Contents
+Download a build from [Releases](https://github.com/BSSE23029/chess-go/releases), or build it with Go 1.26 or newer:
 
-- [Why chess-go](#why-chess-go)
-- [Install and play](#install-and-play)
-- [Go API quick start](#go-api-quick-start)
-- [Features](#features)
-- [CLI command reference](#cli-command-reference)
-- [55 runnable examples](#55-runnable-examples)
-- [Network chess](#network-chess)
-- [Performance and reproducible builds](#performance-and-reproducible-builds)
-- [Development](#development)
-- [Release readiness](#release-readiness)
-- [Documentation](#documentation)
-- [License](#license)
-
-## Why chess-go
-
-Use this project when you need a Go chess library for legal moves, a small
-classical chess bot, a terminal chess game, a portable chess protocol, or a
-headless tournament runner. The rules package stays independent from the
-terminal and network layers, so applications can use only the pieces they need.
-
-The project is a good fit for:
-
-- Go chess applications and teaching projects.
-- FEN/SAN/PGN conversion and chess analysis tools.
-- Deterministic perft and move-generation verification.
-- Local human-versus-human or human-versus-bot terminal games.
-- Authoritative LAN or online chess match prototypes.
-- Bot strength calibration and UCI engine comparisons.
-
-## Install and play
-
-Run directly from a checkout:
-
-```console
-go run ./cmd/chess                 # open the interactive launcher
-go run ./cmd/chess menu             # same launcher explicitly
-go run ./cmd/chess play local --theme unicode
-go run ./cmd/chess play bot --level Club --color black --theme unicode
-go run ./cmd/chess version
-```
-
-Install the command into Go's configured binary directory:
-
-```console
+```sh
+git clone https://github.com/BSSE23029/chess-go && cd chess-go
 go install ./cmd/chess
-chess play bot --level Casual
+chess
 ```
 
-The terminal board uses centered, bold Unicode chess symbols by default. The
-`auto` style keeps those real chess glyphs at every terminal size and selects
-the terminal's larger emoji presentation on terminals that advertise it when
-the square is wide enough; compact or unknown terminals fall back to literal
-text. Portable terminals still cannot resize one Unicode glyph independently
-of its cell. `CHESS_PIECE_STYLE=text` requests that stable presentation
-explicitly.
-`CHESS_PIECE_STYLE=sprite` remains available as an experimental pixel-art
-alternative for terminals where a scalable silhouette is preferable to
-font-rendered chess symbols. On terminals with emoji-capable fonts,
-`CHESS_PIECE_STYLE=emoji` opts into the wider emoji presentation; Apple
-Terminal supports the emoji variation when the board cell has enough width.
-Use `--theme ascii` or `CHESS_THEME=ascii` for plain letters and ASCII
-borders. The surrounding dashboard inherits the terminal's configured
-background; only board squares and selection states use explicit colors.
-Set `NO_COLOR=1` when ANSI color is not desired. The TUI scales its board and
-sidebar to the current terminal size, clips safely at very small viewports,
-restores the terminal on exit, and redraws cleanly when state or clocks change.
+| I want to | Run |
+|---|---|
+| Open the menu | `chess` |
+| Play the bot | `chess play bot --level Club --color black` |
+| Play a friend at this keyboard | `chess play local --clock 10m --increment 3s` |
+| Host a game | `chess host --addr 127.0.0.1:8080 --insecure` |
+| Join it | `chess play remote http://127.0.0.1:8080 --create --match demo --player alice --color white` |
 
-Machine-specific values can be kept out of scripts by copying
-`.env.example` to `.env`, editing it, and sourcing it before starting a
-command (`set -a; . ./.env; set +a`). The binary reads environment variables
-at startup and intentionally does not auto-load dotenv files.
+`--insecure` is for your own machine. To play over a network, give `chess host` a certificate with `--cert` and `--key`.
 
-Interactive controls are Arrow keys or `h`/`j`/`k`/`l`, Enter/Space to select,
-`Esc` to clear, `u`/`r` for undo/redo, `n` for a confirmed new game, `:` for
-commands, `?` for help, and `q` or Ctrl-C to quit. Promotion choices use
-Left/Right and Enter.
+## What's inside
 
-### Terminal examples
+- **Complete rules.** Castling, en passant, promotion, draws, and FEN, SAN and PGN. Move generation is checked against known perft counts, such as 197,281 positions at depth 4.
+- **A bot with a proper search.** Alpha-beta with iterative deepening, a transposition table, null-move pruning and quiescence search.
+- **Online play that can't be cheated by the client.** The server checks every move, keeps the clocks, and lets players reconnect and others watch.
+- **Very little borrowed code.** Two direct dependencies. The WebSocket framing and local network discovery are written by hand.
+- **Repeatable builds.** CI builds the program twice and compares the two byte for byte.
 
-Fresh screenshots are intentionally deferred until they are captured from the
-current renderer in a real terminal profile. The PTY viewport tests are the
-source of truth for layout while the TUI is being polished; stale historical
-captures are not displayed as current examples.
-
-The repository keeps lightweight SVG previews for documentation tooling:
-[`preview-unicode.svg`](docs/images/preview-unicode.svg) and
-[`preview-ascii.svg`](docs/images/preview-ascii.svg).
-
-## Go API quick start
+## Use it as a library
 
 ```go
-package main
-
-import (
-	"context"
-	"fmt"
-	"log"
-
-	chess "chess-go"
-	"chess-go/engine"
-)
-
-func main() {
-	game, err := chess.FromSAN([]string{"e4", "e5", "Nf3"})
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	position := game.Position()
-	fmt.Println("FEN:", position.FEN())
-	fmt.Println("legal moves:", len(position.LegalMoves()))
-
-	bot := engine.New(3)
-	move, err := bot.ChooseMove(context.Background(), position)
-	if err != nil {
-		log.Fatal(err)
-	}
-	fmt.Println("engine move:", move.UCI())
-}
+game, _ := chess.FromSAN([]string{"e4", "e5", "Nf3"})
+move, _ := engine.New(3).ChooseMove(context.Background(), game.Position())
+fmt.Println(move.UCI())
 ```
 
-The root `chess-go` package is safe to use without the CLI. For now, consume it
-from a checkout; the public `go get` command must wait until the owner selects a
-domain-qualified module path.
+There are 55 more in [`examples/`](examples), each one runnable.
 
-## Features
+## How it fits together
 
-| Area | Included |
-|---|---|
-| Chess rules | Legal moves, check, checkmate, stalemate, castling, promotion, en passant, 50-move rule, repetition, insufficient material |
-| Notation | FEN parsing/serialization, SAN parsing/formatting, UCI coordinates, PGN tags/comments/variations/results |
-| Search | Material and positional evaluators, iterative alpha-beta, root principal-variation search, quiescence, transposition tables, aspiration windows, null-move pruning, late-move reductions |
-| Bot profiles | Learner, Beginner, Casual, Club, Advanced, Expert, Maximum plus deterministic personalities |
-| Terminal UI | Unicode/ASCII themes, responsive narrow layout, clocks, captures, move history, promotion picker, command palette, bot statistics |
-| Networking | Versioned JSON protocol with opt-in protobuf framing, authoritative server, HTTP, WebSocket, reconnectable sessions, spectators, draw/resign, server clocks |
-| LAN | Dependency-free DNS-SD/mDNS advertisement and discovery |
-| Calibration | Deterministic round-robin tournaments, PGN/JSON reports, Elo-style estimates and confidence intervals |
-| Verification | Perft counts, race/vet gates, benchmark suite, CPU/allocation profiles, reproducible CGO-free builds |
-
-## CLI command reference
-
-Every top-level command, flag, accepted value, environment fallback, line-mode
-command, interactive key, and remote action is documented in the exhaustive
-[`docs/cli.md`](docs/cli.md) reference.
-
-Common commands:
-
-```console
-chess play local [--clock 10m] [--increment 3s] [--theme unicode]
-chess play bot [--level Club | --depth 3] [--color white|black]
-chess play remote https://127.0.0.1:8080 --match game --player alice
-CHESS_TLS_CERT=server.crt CHESS_TLS_KEY=server.key \
-  chess host --addr :8080 --token "$CHESS_NETWORK_TOKEN"
-chess join https://127.0.0.1:8080 --match game --player alice --color white
-chess spectate https://127.0.0.1:8080 --match game --player viewer
-chess matchmake https://127.0.0.1:8080 --player alice --color random
-chess list https://127.0.0.1:8080
-chess discover --seconds 2
-chess load game.pgn
+```mermaid
+flowchart LR
+  UI[Terminal app] --> R[Rules]
+  UI --> E[Bot] --> R
+  UI <-->|HTTPS| S[Match server] --> R
+  S --> DB[(Saved games)]
+  T[Tournament runner] --> E
+  T --> U[Any UCI engine]
 ```
 
-For local line mode, moves can be SAN (`Nf3`, `O-O`) or UCI (`g1f3`). The
-palette commands are `moves`, `undo`, `redo`, `fen FEN`, `load FILE`,
-`save FILE`, `theme ascii|unicode`, `flip`, `draw`, `resign`, `help`, and
-`quit`/`exit`/`q`.
+## Test it
 
-## 55 runnable examples
-
-The [`examples/`](examples) directory contains 55 numbered, independently
-runnable Go programs (plus the original `basic` example) covering positions,
-move generation, notation, special moves, PGN, perft, engine search, UCI
-configuration, protocol messages, HTTP transport, storage, LAN descriptors,
-tournaments, and the shared player interface.
-
-```console
-go run ./examples/01-new-game
-go run ./examples/25-promotion
-go run ./examples/40-engine-search
-go run ./examples/51-transport-http
-GOCACHE=/tmp/chess-go-build-cache go test ./examples/...
+```sh
+go test ./...
+go run ./cmd/perft --depth 4   # prints 197281
 ```
 
-See the complete numbered index in [`examples/README.md`](examples/README.md).
+## Learn more
 
-## Network chess
-
-The `protocol` package is transport-independent and authoritative. Every move
-contains a match ID, expected sequence, and expected position hash. The server
-validates the player seat and chess legality before accepting a move; clients
-rebuild from authoritative snapshots.
-
-Start a local host with optional persistence and LAN discovery:
-
-```console
-CHESS_NETWORK_ADDR=:8080 \
-CHESS_NETWORK_TOKEN=local \
-CHESS_MATCH_STORE=matches.json \
-CHESS_TLS_CERT=server.crt CHESS_TLS_KEY=server.key chess host --lan
-```
-
-Then create/join a match from another terminal:
-
-```console
-chess play remote https://127.0.0.1:8080 --create \
-  --match demo --player alice --color white --token local
-chess play remote https://127.0.0.1:8080 \
-  --match demo --player bob --color black --token local
-```
-
-The versioned envelope and payload shapes are defined in
-[`docs/protocol.schema.json`](docs/protocol.schema.json). Hosts require TLS by
-default and use TLS 1.3 or newer. Use `--insecure` (or
-`CHESS_NETWORK_INSECURE=true`) only for an isolated local development server;
-never expose that mode publicly. Clients can trust a private CA with
-`CHESS_TLS_CA` and use mTLS with `CHESS_TLS_CLIENT_CERT` and
-`CHESS_TLS_CLIENT_KEY`.
-
-## Performance and reproducible builds
-
-Run the measured baselines and profiles:
-
-```console
-make bench
-make profile
-```
-
-Profiles are written to `dist/profiles/`. Release binaries use the Go version
-from `go.mod`, `CGO_ENABLED=0`, `-trimpath`, disabled VCS stamping, and an
-explicit version string.
-
-Build one candidate binary:
-
-```console
-VERSION=v0.2.0 make release
-sha256sum dist/chess
-```
-
-Build macOS, Linux, and Windows archives with checksums:
-
-```console
-VERSION=v0.2.0 make release-all
-find dist/releases/v0.2.0 -maxdepth 1 -type f -print
-```
-
-## Development
-
-```console
-make verify       # tests, race, vet, formatting, perft, size, coverage gate
-make build        # deterministic CGO-free dist/chess binary
-make bench        # engine and TUI benchmark baselines
-make profile      # CPU and allocation profiles
-go run ./cmd/perft --depth 4
-go run ./cmd/tournament --profiles Learner,Club,Expert --games 20
-```
-
-Keep rules independent from UI and transport code. Add focused lifecycle tests
-for behavior changes, use environment variables for machine-specific values,
-and keep maintained production Go files below the 500-line hard limit.
-
-## Release readiness
-
-The repository now has CI verification, cross-platform packaging, checksum
-generation, 55 examples, and an automatic tag-triggered release workflow.
-The reviewed `v0.1.0` tag is published with cross-platform archives, checksums,
-and build-provenance attestations. The owner still needs to select whether the
-checkout-safe `chess-go` module path should become a canonical public import
-path; the repository already includes the MIT license.
-
-The project does not infer or claim ownership of any GitHub account. Future
-releases are published only when an authorized owner pushes a version tag.
-
-## Documentation
-
-- [`docs/api.md`](docs/api.md) — library, engine, protocol, LAN, and tournament API.
-- [`docs/performance.md`](docs/performance.md) — repeatable search benchmarks and profiling workflow.
-- [`docs/cli.md`](docs/cli.md) — exhaustive command and environment reference.
-- [`docs/troubleshooting.md`](docs/troubleshooting.md) — glyph, color, resize, and TLS fixes.
-- [`docs/terminal-matrix.md`](docs/terminal-matrix.md) — automated and manual terminal compatibility checks.
-- [`docs/coverage.md`](docs/coverage.md) — user-facing coverage matrix and release gate.
-- [`docs/core.md`](docs/core.md) — rules, notation, PGN, hashing, and engine design.
-- [`docs/algos.md`](docs/algos.md) — algorithm notes and search trade-offs.
-- [`docs/architecture.md`](docs/architecture.md) — package boundaries and monorepo decision.
-- [`docs/protocol.schema.json`](docs/protocol.schema.json) — language-neutral protocol schema.
-- [`docs/security.md`](docs/security.md) — TLS, protobuf migration, TOTP, and authenticator threat model.
-- [`docs/contributing.md`](docs/contributing.md) — development gates and contribution rules.
-- [`docs/releasing.md`](docs/releasing.md) — candidate, archive, checksum, and tag workflow.
+[Commands](docs/cli.md) · [API](docs/api.md) · [Architecture](docs/architecture.md) · [How the search works](docs/algos.md) · [Performance](docs/performance.md) · [Security](docs/security.md) · [Troubleshooting](docs/troubleshooting.md) · [Contributing](docs/contributing.md)
 
 ## License
 
-This project is released under the [MIT License](LICENSE).
+[MIT](LICENSE)

@@ -8,7 +8,7 @@ releases, packages, or contributor count.
 
 Suggested description:
 
-> A dependency-light Go chess toolkit with legal rules, a classical alpha-beta engine, a responsive terminal UI, and authoritative network matches.
+> Chess for your terminal, written from scratch in Go: full rules, a bot, online play and a library.
 
 Suggested topics:
 
