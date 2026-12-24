@@ -70,6 +70,8 @@ go run ./cmd/perft --depth 4   # prints 197281
 
 [Commands](docs/cli.md) · [API](docs/api.md) · [Architecture](docs/architecture.md) · [How the search works](docs/algos.md) · [Performance](docs/performance.md) · [Security](docs/security.md) · [Troubleshooting](docs/troubleshooting.md) · [Contributing](docs/contributing.md)
 
+[Play chess-go in your browser](https://razadev.pages.dev/chess/), or see more of my work at [razadev.pages.dev](https://razadev.pages.dev/work/).
+
 ## License
 
 [MIT](LICENSE)
